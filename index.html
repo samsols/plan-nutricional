@@ -2,7 +2,7 @@
 <html>
 <head>
   <title>Mi plan nutricional</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
 
   <meta
     name="viewport"
@@ -410,10 +410,11 @@
       </div>
 
       <div class="auth-panel">
-        <button id="login" disabled>Conectar con Google</button>
+        <input id="accessKey" type="password" autocomplete="off" placeholder="Clave de acceso" aria-label="Clave de acceso" style="padding:12px;border:0;border-radius:10px;max-width:100%">
+        <button id="login">Conectar</button>
         <button id="logout" hidden>Desconectar</button>
         <label><input type="checkbox" id="writeMode"> Permitir guardar progreso</label>
-        <span id="authStatus" role="status">Modo inicial: solo lectura</span>
+        <span id="authStatus" role="status">Introduce tu clave una sola vez por navegador</span>
       </div>
     </section>
 
@@ -421,7 +422,7 @@
       id="content"
       class="week"
     >
-      Conecta tu cuenta de Google para consultar el menú.
+      Introduce la clave de acceso para consultar el menú.
     </section>
 
   </main>
@@ -444,74 +445,61 @@
     ];
 
 
-    const CLIENT_ID = '164090004742-33ut74190025pkr5iuafbj1nc5li7iik.apps.googleusercontent.com';
-    const SHEET_ID = '1TrUc9bjmb4e0rYWOclqp5uDY9yJ2G0bZapqOz4xtnDE';
-    const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
-    const READ = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-    const WRITE = 'https://www.googleapis.com/auth/spreadsheets';
+    const API = 'https://plan-nutricional-api.samuel-mayor.workers.dev';
+    const STORAGE = 'plan-nutricional-access-v2';
     const login = document.getElementById('login');
     const logout = document.getElementById('logout');
+    const accessKey = document.getElementById('accessKey');
     const mode = document.getElementById('writeMode');
     const status = document.getElementById('authStatus');
     const weekSelect = document.getElementById('weekSelect');
     const content = document.getElementById('content');
-    let token = '', expires = 0, canWrite = false, generation = 0, pending = false;
+    let token = '', canWrite = false, generation = 0, pending = false;
     weekSelect.disabled = true;
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
     function clearSession(message) {
-      generation++; token = ''; expires = 0; canWrite = false;
+      generation++; token = ''; canWrite = false;
+      try {localStorage.removeItem(STORAGE);} catch {}
       datosApp = null; progresoActual = []; weekSelect.replaceChildren(); weekSelect.disabled = true;
       content.textContent = message; status.textContent = 'Sin conexión';
-      logout.hidden = true; login.disabled = false; mode.disabled = false;
+      accessKey.hidden = false; accessKey.value = ''; login.hidden = false; login.disabled = false; logout.hidden = true; mode.disabled = false;
     }
-    window.addEventListener('load', () => {
-      if (!window.google?.accounts?.oauth2) {status.textContent = 'No se pudo cargar Google. Recarga la página.'; return;}
-      login.disabled = false;
-      login.onclick = () => {
-        const scope = mode.checked ? WRITE : READ;
-        login.disabled = true; mode.disabled = true;
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID, scope, include_granted_scopes: false,
-          callback: async response => {
-            if (response.error || !response.access_token) {clearSession('No se pudo autorizar: ' + (response.error || 'sin token')); return;}
-            token = response.access_token; expires = Date.now() + Number(response.expires_in || 3600)*1000;
-            canWrite = mode.checked && google.accounts.oauth2.hasGrantedAllScopes(response, WRITE);
-            logout.hidden = false;
-            status.textContent = canWrite ? 'Conectado · lectura y escritura' : 'Conectado · solo lectura';
-            try {
-              const g = generation;
-              const [menus, config] = await Promise.all([readRange('Menus!A:J'), readRange('Config!A:B')]);
-              if (g !== generation) return;
-              weekSelect.disabled = false;
-              inicializarApp({menus: rowsToObjects(menus), config: Object.fromEntries(config.slice(1).filter(r=>r[0]).map(r=>[r[0],r[1]]))});
-            } catch (error) {clearSession(error.message);}
-          }, error_callback: error => clearSession('Autorización interrumpida: ' + (error.type || 'error'))
-        });
-        client.requestAccessToken({prompt:'consent'});
-      };
-      logout.onclick = () => {if (!pending) clearSession('Conecta tu cuenta de Google para consultar el menú.');};
+    async function connect(key) {
+      if (!key) {status.textContent='Introduce la clave de acceso.'; return;}
+      token=key; login.disabled=true; mode.disabled=true; status.textContent='Conectando...';
+      const g=++generation;
+      try {
+        const datos=await api('/api/data');
+        if(g!==generation)return;
+        try {localStorage.setItem(STORAGE,token);} catch {}
+        canWrite=mode.checked; accessKey.value=''; accessKey.hidden=true; login.hidden=true; logout.hidden=false; mode.disabled=false;
+        status.textContent=canWrite?'Conectado · lectura y escritura':'Conectado · solo lectura';
+        weekSelect.disabled=false; inicializarApp(datos);
+      } catch(error) {if(g===generation){status.textContent=error.message; login.disabled=false; mode.disabled=false;}}
+    }
+    login.onclick=()=>connect(accessKey.value.trim());
+    accessKey.addEventListener('keydown',e=>{if(e.key==='Enter'&&!login.disabled)login.click();});
+    logout.onclick=()=>{if(!pending)clearSession('Introduce la clave de acceso para consultar el menú.');};
+    mode.onchange=()=>{
+      canWrite=Boolean(token&&datosApp&&mode.checked);
+      try {localStorage.setItem(STORAGE+'-write',mode.checked?'SI':'NO');}catch{}
+      if(datosApp){status.textContent=canWrite?'Conectado · lectura y escritura':'Conectado · solo lectura';document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=!canWrite);}
+    };
+    window.addEventListener('load',()=>{
+      try {mode.checked=localStorage.getItem(STORAGE+'-write')==='SI';const saved=localStorage.getItem(STORAGE);if(saved)connect(saved);}catch{}
     });
-    async function api(path, method='GET', body) {
-      if (!token || Date.now() >= expires - 5000) {clearSession('La sesión ha caducado. Conecta de nuevo con Google.'); throw Error('Sesión caducada');}
-      const response = await fetch(API+path, {method, headers:{Authorization:'Bearer '+token, ...(body ? {'Content-Type':'application/json'} : {})}, ...(body ? {body:JSON.stringify(body)} : {})});
-      if (response.status === 401) {clearSession('Sesión caducada. Conecta de nuevo.'); throw Error('Sesión caducada');}
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error?.message || 'Error de Google Sheets: '+response.status);
+    async function api(path,method='GET',body) {
+      const response=await fetch(API+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+      const data=await response.json();
+      if(response.status===401){clearSession('Clave incorrecta o cambiada. Introduce la clave actual.');throw Error('Clave incorrecta.');}
+      if(!response.ok)throw Error(data.error||'Error del servidor: '+response.status);
       return data;
     }
-    async function readRange(range) {return (await api('/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE')).values || [];}
-    function rowsToObjects(rows) {const headers=rows[0] || []; return rows.slice(1).filter(r=>r[0]!==undefined && r[0]!=='').map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i] ?? ''])));}
-    async function saveProgress(semana,dia,diaSemana,realizado) {
-      if (!canWrite) throw Error('Modo solo lectura');
-      const rows = await readRange('Progreso!A:D');
-      if (['Semana','Dia_plan','Dia_semana','Realizado'].some((h,i)=>rows[0]?.[i]!==h)) throw Error('Cabeceras de Progreso inesperadas. No se ha escrito nada.');
-      const index=rows.findIndex((r,i)=>i>0 && Number(r[0])===semana && Number(r[1])===dia);
-      if (diaSemana && rows.some((r,i)=>i>0 && i!==index && Number(r[0])===semana && r[2]===diaSemana)) throw Error('Ese día ya está asignado. Recarga la semana.');
-      const values=[[semana,dia,diaSemana,realizado?'SI':'NO']];
-      if(index>0) await api('/values/'+encodeURIComponent('Progreso!A'+(index+1)+':D'+(index+1))+'?valueInputOption=RAW','PUT',{values});
-      else await api('/values/'+encodeURIComponent('Progreso!A:D')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{values});
+    async function saveProgress(semana,dia,diaSemana,realizado){
+      if(!canWrite)throw Error('Modo solo lectura');
+      return api('/api/progress','POST',{semana,dia,diaSemana,realizado});
     }
 
     function inicializarApp(datos) {
@@ -588,9 +576,9 @@
       const semana=Number(weekSelect.value), g=++generation;
       content.textContent='Cargando semana...';
       try {
-        const rows=await readRange('Progreso!A:D');
+        const rows=await api('/api/progress?week='+encodeURIComponent(semana));
         if(g!==generation) return;
-        progresoActual=rowsToObjects(rows).filter(r=>Number(r.Semana)===semana);
+        progresoActual=rows;
         mostrarSemana(semana);
         if(!canWrite) document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=true);
       } catch(error) {if(g===generation) content.textContent=error.message;}
@@ -609,7 +597,7 @@
         const etiqueta = m[1] || m[3] || '';
         const nombre = /air\s*fryer/i.test(etiqueta)
           ? '🔗 Ver receta en Airfryer' + (/adaptada/i.test(etiqueta) ? ' (adaptada)' : '')
-          : etiqueta || '🔗 Abrir enlace';
+          : etiqueta || '🔗 Ver receta en Airfryer';
         resultado += '<a class="recipe-link" href="' + escapar(url) + '" target="_blank" rel="noopener noreferrer">' + escapar(nombre) + '</a>';
         inicio = m.index + m[0].length;
       }
@@ -1023,7 +1011,7 @@
       const realizado=document.querySelector(`.day-checkbox[data-dia="${dia}"]`).checked;
       const saving=document.getElementById('saving-'+dia);
       const g=generation;
-      pending=true; weekSelect.disabled=true; logout.disabled=true;
+      pending=true; weekSelect.disabled=true; logout.disabled=true; mode.disabled=true;
       document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=true);
       saving.textContent='Guardando...';
       try {
@@ -1036,7 +1024,7 @@
       } catch(error) {
         if(g===generation) {alert('No se pudo confirmar el guardado: '+error.message); await cargarSemana();}
       } finally {
-        pending=false; logout.disabled=false;
+        pending=false; logout.disabled=false; mode.disabled=false;
         if(token && datosApp) {
           weekSelect.disabled=false;
           document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=!canWrite);
