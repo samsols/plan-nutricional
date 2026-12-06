@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Mi plan nutricional</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <style>
+    :root{
+      --bg:#f3f7f2;
+      --text:#24332b;
+      --green:#3f7656;
+      --green-dark:#28543c;
+      --shadow:0 14px 34px rgba(40,84,60,.09)
+    }
+
+    *{
+      box-sizing:border-box
+    }
+
+    body{
+      margin:0;
+      font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:var(--bg);
+      color:var(--text)
+    }
+
+    .container{
+      width:min(1600px,calc(100% - 32px));
+      margin:auto;
+      padding:34px 0 56px
+    }
+
+    .hero{
+      background:linear-gradient(135deg,#2d6045,#578f6b);
+      color:white;
+      padding:38px 42px;
+      border-radius:30px;
+      box-shadow:var(--shadow);
+      margin-bottom:24px
+    }
+
+    .hero .kicker{
+      font-size:.82rem;
+      font-weight:800;
+      letter-spacing:.1em;
+      text-transform:uppercase;
+      opacity:.78
+    }
+
+    .hero h1{
+      margin:8px 0 16px;
+      font-size:clamp(2rem,4vw,3.8rem);
+      line-height:1;
+      letter-spacing:-.045em
+    }
+
+    .week-row{
+      display:flex;
+      align-items:center;
+      gap:10px
+    }
+
+    .week-row label{
+      font-weight:800
+    }
+
+    .week-select{
+      border:0;
+      border-radius:10px;
+      padding:9px 12px;
+      font:inherit;
+      font-weight:750;
+      outline:0
+    }
+
+    .week{
+      display:grid;
+      gap:18px
+    }
+
+    .day-card{
+      background:#fffffff2;
+      border:1px solid #3665491a;
+      border-radius:24px;
+      padding:20px;
+      box-shadow:var(--shadow)
+    }
+
+    .day-header{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:18px;
+      margin-bottom:14px
+    }
+
+    .day-id{
+      display:flex;
+      align-items:center;
+      gap:12px
+    }
+
+    .day-number{
+      width:50px;
+      height:50px;
+      display:grid;
+      place-items:center;
+      border-radius:16px;
+      background:var(--green-dark);
+      color:white;
+      font-weight:900;
+      font-size:1.2rem
+    }
+
+    .day-label{
+      font-size:1.35rem;
+      font-weight:850
+    }
+
+    .activity{
+      display:inline-flex;
+      margin-top:4px;
+      padding:5px 10px;
+      border-radius:999px;
+      font-size:.78rem;
+      font-weight:800;
+      background:#e3f0f4;
+      color:#477b88
+    }
+
+    .day-controls{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center
+    }
+
+    .weekday-picker,
+    .day-check{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      border:1px solid #28543c24;
+      background:#f7faf8;
+      border-radius:999px;
+      padding:8px 11px;
+      font-size:.82rem
+    }
+
+    .weekday-label{
+      font-weight:850;
+      color:var(--green-dark)
+    }
+
+    .weekday-select{
+      border:0;
+      background:transparent;
+      font:inherit;
+      font-weight:750;
+      outline:0;
+      min-width:135px
+    }
+
+    .day-check{
+      font-weight:850;
+      color:var(--green-dark);
+      cursor:pointer
+    }
+
+    .day-checkbox{
+      display:none
+    }
+
+    .check-box{
+      width:22px;
+      height:22px;
+      display:grid;
+      place-items:center;
+      border:2px solid #7aa089;
+      border-radius:7px;
+      background:#fff
+    }
+
+    .check-box:after{
+      content:"";
+      width:9px;
+      height:5px;
+      border-left:2px solid white;
+      border-bottom:2px solid white;
+      transform:rotate(-45deg) scale(0)
+    }
+
+    .day-checkbox:checked + .check-box{
+      background:var(--green);
+      border-color:var(--green)
+    }
+
+    .day-checkbox:checked + .check-box:after{
+      transform:rotate(-45deg) scale(1)
+    }
+
+    .saving{
+      font-size:.78rem;
+      color:#718078
+    }
+
+    .day-card.completed .meals{
+      opacity:.58
+    }
+
+    .day-card.completed{
+      background:#f4faf6
+    }
+
+    .meals{
+      display:grid;
+      grid-template-columns:1.05fr .9fr 1.5fr .95fr 1.6fr;
+      gap:12px
+    }
+
+    .meal{
+      padding:15px 16px;
+      border-radius:18px;
+      font-size:.9rem;
+      line-height:1.48;
+      border:1px solid rgba(50,85,64,.07)
+    }
+
+    .breakfast{background:#eaf5ed}
+    .midmorning{background:#fff5d9}
+    .lunch{background:#e6f2f5}
+    .snack{background:#fae8e8}
+    .dinner{background:#f1ecf8}
+
+    .meal-title{
+      font-size:.76rem;
+      font-weight:900;
+      text-transform:uppercase;
+      color:var(--green-dark);
+      margin-bottom:8px
+    }
+
+    @media(min-width:681px) and (max-width:1150px){
+      .meals{
+        grid-template-columns:repeat(2,1fr)
+      }
+    }
+
+    @media(max-width:680px){
+
+      .container{
+        width:calc(100% - 18px);
+        padding:10px 0 30px
+      }
+
+      .hero{
+        padding:28px 22px;
+        border-radius:24px
+      }
+
+      .hero .kicker{
+        font-size:1rem
+      }
+
+      .hero h1{
+        font-size:2.6rem;
+        line-height:1.05
+      }
+
+      .week-row{
+        width:100%;
+        flex-direction:column;
+        align-items:stretch;
+        gap:8px
+      }
+
+      .week-row label{
+        font-size:1.15rem
+      }
+
+      .week-select{
+        width:100%;
+        padding:12px 14px;
+        font-size:1.15rem
+      }
+
+      .day-card{
+        padding:15px
+      }
+
+      .day-header{
+        align-items:flex-start;
+        flex-direction:column
+      }
+
+      .day-id{
+        width:100%
+      }
+
+      .day-number{
+        width:54px;
+        height:54px;
+        font-size:1.4rem
+      }
+
+      .day-label{
+        font-size:1.7rem
+      }
+
+      .activity{
+        font-size:1rem
+      }
+
+      .day-controls{
+        width:100%;
+        flex-direction:column;
+        align-items:stretch
+      }
+
+      .weekday-picker,
+      .day-check{
+        width:100%;
+        justify-content:space-between;
+        padding:12px 14px;
+        border-radius:14px;
+        font-size:1.1rem
+      }
+
+      .weekday-select{
+        flex:1;
+        min-width:0;
+        text-align:right;
+        font-size:1.1rem
+      }
+
+      .check-box{
+        width:26px;
+        height:26px
+      }
+
+      .saving{
+        width:100%;
+        font-size:.95rem
+      }
+
+      .meals{
+        display:grid !important;
+        grid-template-columns:1fr !important;
+        gap:10px
+      }
+
+      .meal{
+        width:100%;
+        padding:16px 17px;
+        font-size:1.15rem;
+        line-height:1.5
+      }
+
+      .meal-title{
+        font-size:1rem;
+        margin-bottom:6px
+      }
+    }
+    .recipe-link{
+      display:block;
+      margin-top:8px;
+      color:var(--green-dark);
+      font-weight:800;
+      text-decoration:underline;
+      overflow-wrap:anywhere;
+    }
+    .auth-panel{margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .auth-panel button{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:800;cursor:pointer;background:white;color:var(--green-dark)}
+    .auth-panel button:disabled{opacity:.6;cursor:default}
+    .auth-panel label{font-size:.9rem}
+    .auth-panel input{accent-color:var(--green-dark)}
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <section class="hero">
+
+      <div class="kicker">
+        Plan semanal
+      </div>
+
+      <h1>
+        Mi plan nutricional
+      </h1>
+
+      <div class="week-row">
+
+        <label for="weekSelect">
+          Semana
+        </label>
+
+        <select
+          id="weekSelect"
+          class="week-select"
+        ></select>
+
+      </div>
+
+      <div class="auth-panel">
+        <button id="login" disabled>Conectar con Google</button>
+        <button id="logout" hidden>Desconectar</button>
+        <label><input type="checkbox" id="writeMode"> Permitir guardar progreso</label>
+        <span id="authStatus" role="status">Modo inicial: solo lectura</span>
+      </div>
+    </section>
+
+    <section
+      id="content"
+      class="week"
+    >
+      Conecta tu cuenta de Google para consultar el menú.
+    </section>
+
+  </main>
+
+
+  <script>
+
+    let datosApp = null;
+    let progresoActual = [];
+
+
+    const diasSemana = [
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo'
+    ];
+
+
+    const CLIENT_ID = '164090004742-33ut74190025pkr5iuafbj1nc5li7iik.apps.googleusercontent.com';
+    const SHEET_ID = '1TrUc9bjmb4e0rYWOclqp5uDY9yJ2G0bZapqOz4xtnDE';
+    const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
+    const READ = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+    const WRITE = 'https://www.googleapis.com/auth/spreadsheets';
+    const login = document.getElementById('login');
+    const logout = document.getElementById('logout');
+    const mode = document.getElementById('writeMode');
+    const status = document.getElementById('authStatus');
+    const weekSelect = document.getElementById('weekSelect');
+    const content = document.getElementById('content');
+    let token = '', expires = 0, canWrite = false, generation = 0, pending = false;
+    weekSelect.disabled = true;
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function clearSession(message) {
+      generation++; token = ''; expires = 0; canWrite = false;
+      datosApp = null; progresoActual = []; weekSelect.replaceChildren(); weekSelect.disabled = true;
+      content.textContent = message; status.textContent = 'Sin conexión';
+      logout.hidden = true; login.disabled = false; mode.disabled = false;
+    }
+    window.addEventListener('load', () => {
+      if (!window.google?.accounts?.oauth2) {status.textContent = 'No se pudo cargar Google. Recarga la página.'; return;}
+      login.disabled = false;
+      login.onclick = () => {
+        const scope = mode.checked ? WRITE : READ;
+        login.disabled = true; mode.disabled = true;
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope, include_granted_scopes: false,
+          callback: async response => {
+            if (response.error || !response.access_token) {clearSession('No se pudo autorizar: ' + (response.error || 'sin token')); return;}
+            token = response.access_token; expires = Date.now() + Number(response.expires_in || 3600)*1000;
+            canWrite = mode.checked && google.accounts.oauth2.hasGrantedAllScopes(response, WRITE);
+            logout.hidden = false;
+            status.textContent = canWrite ? 'Conectado · lectura y escritura' : 'Conectado · solo lectura';
+            try {
+              const g = generation;
+              const [menus, config] = await Promise.all([readRange('Menus!A:J'), readRange('Config!A:B')]);
+              if (g !== generation) return;
+              weekSelect.disabled = false;
+              inicializarApp({menus: rowsToObjects(menus), config: Object.fromEntries(config.slice(1).filter(r=>r[0]).map(r=>[r[0],r[1]]))});
+            } catch (error) {clearSession(error.message);}
+          }, error_callback: error => clearSession('Autorización interrumpida: ' + (error.type || 'error'))
+        });
+        client.requestAccessToken({prompt:'consent'});
+      };
+      logout.onclick = () => {if (!pending) clearSession('Conecta tu cuenta de Google para consultar el menú.');};
+    });
+    async function api(path, method='GET', body) {
+      if (!token || Date.now() >= expires - 5000) {clearSession('La sesión ha caducado. Conecta de nuevo con Google.'); throw Error('Sesión caducada');}
+      const response = await fetch(API+path, {method, headers:{Authorization:'Bearer '+token, ...(body ? {'Content-Type':'application/json'} : {})}, ...(body ? {body:JSON.stringify(body)} : {})});
+      if (response.status === 401) {clearSession('Sesión caducada. Conecta de nuevo.'); throw Error('Sesión caducada');}
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error?.message || 'Error de Google Sheets: '+response.status);
+      return data;
+    }
+    async function readRange(range) {return (await api('/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE')).values || [];}
+    function rowsToObjects(rows) {const headers=rows[0] || []; return rows.slice(1).filter(r=>r[0]!==undefined && r[0]!=='').map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i] ?? ''])));}
+    async function saveProgress(semana,dia,diaSemana,realizado) {
+      if (!canWrite) throw Error('Modo solo lectura');
+      const rows = await readRange('Progreso!A:D');
+      if (['Semana','Dia_plan','Dia_semana','Realizado'].some((h,i)=>rows[0]?.[i]!==h)) throw Error('Cabeceras de Progreso inesperadas. No se ha escrito nada.');
+      const index=rows.findIndex((r,i)=>i>0 && Number(r[0])===semana && Number(r[1])===dia);
+      if (diaSemana && rows.some((r,i)=>i>0 && i!==index && Number(r[0])===semana && r[2]===diaSemana)) throw Error('Ese día ya está asignado. Recarga la semana.');
+      const values=[[semana,dia,diaSemana,realizado?'SI':'NO']];
+      if(index>0) await api('/values/'+encodeURIComponent('Progreso!A'+(index+1)+':D'+(index+1))+'?valueInputOption=RAW','PUT',{values});
+      else await api('/values/'+encodeURIComponent('Progreso!A:D')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{values});
+    }
+
+    function inicializarApp(datos) {
+
+      datosApp = datos;
+
+      const semanas = [
+        ...new Set(
+          datos.menus.map(
+            m => Number(m.Semana)
+          )
+        )
+      ].sort((a,b) => a-b);
+
+
+      const select =
+        document.getElementById(
+          'weekSelect'
+        );
+
+
+      select.innerHTML = '';
+
+
+      semanas.forEach(semana => {
+
+        const option =
+          document.createElement(
+            'option'
+          );
+
+        option.value =
+          semana;
+
+        option.textContent =
+          'Semana ' + semana;
+
+        select.appendChild(
+          option
+        );
+      });
+
+
+      const actual =
+        Number(
+          datos.config.semana_actual
+        );
+
+
+      if (
+        semanas.includes(actual)
+      ) {
+
+        select.value =
+          actual;
+
+      } else {
+
+        select.value =
+          semanas[
+            semanas.length - 1
+          ];
+      }
+
+
+      select.onchange = cargarSemana;
+
+
+      cargarSemana();
+    }
+
+
+    async function cargarSemana() {
+      const semana=Number(weekSelect.value), g=++generation;
+      content.textContent='Cargando semana...';
+      try {
+        const rows=await readRange('Progreso!A:D');
+        if(g!==generation) return;
+        progresoActual=rowsToObjects(rows).filter(r=>Number(r.Semana)===semana);
+        mostrarSemana(semana);
+        if(!canWrite) document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=true);
+      } catch(error) {if(g===generation) content.textContent=error.message;}
+    }
+
+    function formatearComida(valor) {
+      const texto = String(valor ?? '');
+      const escapar = t => t.replace(/[&<>"']/g, c => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      }[c]));
+      const patron = /(?:\[([^\]\n]+)\]\((https?:\/\/[^\s<>"')]+)\)|(?:(Receta air fryer(?: adaptada)?):\s*)?(https?:\/\/[^\s<>"']+))/gi;
+      let resultado = '', inicio = 0;
+      for (const m of texto.matchAll(patron)) {
+        resultado += escapar(texto.slice(inicio, m.index));
+        const url = m[2] || m[4];
+        const etiqueta = m[1] || m[3] || '';
+        const nombre = /air\s*fryer/i.test(etiqueta)
+          ? '🔗 Ver receta en Airfryer' + (/adaptada/i.test(etiqueta) ? ' (adaptada)' : '')
+          : etiqueta || '🔗 Abrir enlace';
+        resultado += '<a class="recipe-link" href="' + escapar(url) + '" target="_blank" rel="noopener noreferrer">' + escapar(nombre) + '</a>';
+        inicio = m.index + m[0].length;
+      }
+      return resultado + escapar(texto.slice(inicio));
+    }
+
+    function mostrarSemana(
+      semana
+    ) {
+
+      const dias =
+        datosApp.menus
+          .filter(m => Number.isInteger(Number(m.Dia_plan)) && Number(m.Dia_plan)>0)
+          .map(m => ({...m, Dia_plan:Number(m.Dia_plan)}))
+          .filter(
+            m =>
+              Number(m.Semana)
+              === semana
+          )
+          .sort(
+            (a,b) =>
+              Number(a.Dia_plan)
+              -
+              Number(b.Dia_plan)
+          );
+
+
+      const content =
+        document.getElementById(
+          'content'
+        );
+
+
+      if (!dias.length) {
+
+        content.innerHTML =
+          '<p>No hay datos para esta semana.</p>';
+
+        return;
+      }
+
+
+      content.innerHTML =
+        dias.map(d => {
+
+          const progreso =
+            progresoActual.find(
+              p =>
+                Number(p.Dia_plan)
+                ===
+                Number(d.Dia_plan)
+            ) || {};
+
+
+          const realizado =
+            String(
+              progreso.Realizado || ''
+            ).toUpperCase()
+            === 'SI';
+
+
+          return `
+
+            <article
+              class="
+                day-card
+                ${realizado
+                  ? 'completed'
+                  : ''}
+              "
+              id="card-${d.Dia_plan}"
+            >
+
+              <header
+                class="day-header"
+              >
+
+                <div
+                  class="day-id"
+                >
+
+                  <div
+                    class="day-number"
+                  >
+                    ${d.Dia_plan}
+                  </div>
+
+                  <div>
+
+                    <div
+                      class="day-label"
+                    >
+                      Día ${d.Dia_plan}
+                    </div>
+
+                    <div
+                      class="activity"
+                    >
+                      ${escapeHTML(d.Actividad)}
+                    </div>
+
+                  </div>
+
+                </div>
+
+
+                <div
+                  class="day-controls"
+                >
+
+                  <label
+                    class="weekday-picker"
+                  >
+
+                    <span
+                      class="weekday-label"
+                    >
+                      Día
+                    </span>
+
+                    <select
+                      class="weekday-select"
+                      data-dia="${d.Dia_plan}"
+                    >
+
+                      ${crearOpcionesDias(
+                        progreso.Dia_semana
+                      )}
+
+                    </select>
+
+                  </label>
+
+
+                  <label
+                    class="day-check"
+                    for="day-check-${d.Dia_plan}"
+                  >
+
+                    <input
+                      type="checkbox"
+                      id="day-check-${d.Dia_plan}"
+                      class="day-checkbox"
+                      data-dia="${d.Dia_plan}"
+                      ${realizado
+                        ? 'checked'
+                        : ''}
+                    >
+
+                    <span
+                      class="check-box"
+                    ></span>
+
+                    <span>
+                      Día realizado
+                    </span>
+
+                  </label>
+
+
+                  <span
+                    class="saving"
+                    id="saving-${d.Dia_plan}"
+                  ></span>
+
+                </div>
+
+              </header>
+
+
+              <div
+                class="meals"
+              >
+
+                <div
+                  class="meal breakfast"
+                >
+
+                  <div
+                    class="meal-title"
+                  >
+                    🍞 Desayuno
+                  </div>
+
+                  ${formatearComida(d.Desayuno)}
+
+                </div>
+
+
+                <div
+                  class="meal midmorning"
+                >
+
+                  <div
+                    class="meal-title"
+                  >
+                    🍎 Media mañana
+                  </div>
+
+                  ${formatearComida(d.Media_manana)}
+
+                </div>
+
+
+                <div
+                  class="meal lunch"
+                >
+
+                  <div
+                    class="meal-title"
+                  >
+                    🍽️ Almuerzo
+                  </div>
+
+                  ${formatearComida(d.Almuerzo)}
+
+                </div>
+
+
+                <div
+                  class="meal snack"
+                >
+
+                  <div
+                    class="meal-title"
+                  >
+                    🥛 Merienda
+                  </div>
+
+                  ${formatearComida(d.Merienda)}
+
+                </div>
+
+
+                <div
+                  class="meal dinner"
+                >
+
+                  <div
+                    class="meal-title"
+                  >
+                    🌙 Cena
+                  </div>
+
+                  ${formatearComida(d.Cena)}
+
+                </div>
+
+              </div>
+
+            </article>
+          `;
+
+        }).join('');
+
+
+      document
+        .querySelectorAll(
+          '.weekday-select'
+        )
+        .forEach(select => {
+
+          select.addEventListener(
+            'change',
+            e => {
+
+              const dia =
+                Number(
+                  e.target.dataset.dia
+                );
+
+              const checkbox =
+                document.querySelector(
+                  `.day-checkbox[data-dia="${dia}"]`
+                );
+
+              checkbox.checked =
+                false;
+
+              document
+                .getElementById(
+                  'card-' + dia
+                )
+                .classList
+                .remove(
+                  'completed'
+                );
+
+              guardarDesdeInterfaz(
+                e
+              );
+            }
+          );
+        });
+
+
+      document
+        .querySelectorAll(
+          '.day-checkbox'
+        )
+        .forEach(check => {
+
+          check.addEventListener(
+            'change',
+            guardarDesdeInterfaz
+          );
+        });
+
+
+      actualizarDiasDisponibles();
+    }
+
+
+    function crearOpcionesDias(
+      seleccionado
+    ) {
+
+      let html =
+        `<option value="">
+          Elegir día
+        </option>`;
+
+
+      diasSemana.forEach(dia => {
+
+        html += `
+
+          <option
+            value="${dia}"
+            ${
+              dia === seleccionado
+              ? 'selected'
+              : ''
+            }
+          >
+            ${dia}
+          </option>
+        `;
+      });
+
+
+      return html;
+    }
+
+
+    function actualizarDiasDisponibles() {
+
+      const selects = [
+        ...document.querySelectorAll(
+          '.weekday-select'
+        )
+      ];
+
+
+      const usados =
+        selects
+          .map(
+            s => s.value
+          )
+          .filter(Boolean);
+
+
+      selects.forEach(
+        select => {
+
+          const actual =
+            select.value;
+
+
+          [
+            ...select.options
+          ].forEach(
+            option => {
+
+              if (
+                !option.value
+              ) {
+                return;
+              }
+
+
+              const ocupado =
+                usados.includes(
+                  option.value
+                )
+                &&
+                option.value !== actual;
+
+
+              option.disabled =
+                ocupado;
+
+
+              option.textContent =
+                ocupado
+                  ? '✓ '
+                    + option.value
+                    + ' — asignado'
+                  : option.value;
+            }
+          );
+        }
+      );
+    }
+
+
+    async function guardarDesdeInterfaz(e) {
+      if (pending || !canWrite) return;
+      const dia=Number(e.target.dataset.dia), semana=Number(weekSelect.value);
+      const diaSemana=document.querySelector(`.weekday-select[data-dia="${dia}"]`).value;
+      const realizado=document.querySelector(`.day-checkbox[data-dia="${dia}"]`).checked;
+      const saving=document.getElementById('saving-'+dia);
+      const g=generation;
+      pending=true; weekSelect.disabled=true; logout.disabled=true;
+      document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=true);
+      saving.textContent='Guardando...';
+      try {
+        await saveProgress(semana,dia,diaSemana,realizado);
+        if(g===generation) {
+          saving.textContent='✓ Guardado';
+          document.getElementById('card-'+dia).classList.toggle('completed',realizado);
+          setTimeout(()=>saving.textContent='',1200);
+        }
+      } catch(error) {
+        if(g===generation) {alert('No se pudo confirmar el guardado: '+error.message); await cargarSemana();}
+      } finally {
+        pending=false; logout.disabled=false;
+        if(token && datosApp) {
+          weekSelect.disabled=false;
+          document.querySelectorAll('.weekday-select,.day-checkbox').forEach(el=>el.disabled=!canWrite);
+          actualizarDiasDisponibles();
+        }
+      }
+    }
+
+  </script>
+
+</body>
+</html>
